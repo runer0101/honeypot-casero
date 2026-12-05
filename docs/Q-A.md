@@ -233,6 +233,42 @@ la solución. Nunca defender más de lo que la herramienta hace.
 
 ---
 
+## 8. «¿Por qué no abre el enlace y lo escanea de verdad?»
+
+**Respuesta corta:**
+> «Porque abrirlo cambia lo que la herramienta es. Al abrirlo, el atacante se entera de que
+> lo investigan, la máquina se expone a lo que haya al otro lado y el enlace sale del
+> equipo. Analizar solo el texto evita las tres cosas y responde en un milisegundo.»
+
+**Respuesta completa:**
+
+- **Qué hace hoy.** Lee la dirección como texto: esquema, dominio, etiquetas, subdominios,
+  marca imitada, palabras de gancho, terminación barata y homoglifos. Suma señales y
+  devuelve un veredicto con el motivo de cada una. Ni DNS, ni socket, ni red.
+- **Qué se gana, y no es poco:**
+  1. **No avisa al atacante.** Quien abre un enlace deja su IP, su hora y su navegador. Un
+     phishing que nota la visita puede mostrar una página inocua y reservar la mala para la
+     víctima real, o simplemente retirar el dominio.
+  2. **No hay nada que infectar.** Un navegador automático que ejecuta JavaScript ajeno es
+     superficie de ataque, y un sandbox se puede escapar. Aquí no se ejecuta nada.
+  3. **El enlace no sale del equipo.** Ni a un servicio externo ni al atacante: lo que una
+     empresa investiga no es información que se regala.
+  4. **Funciona cuando el enlace ya está muerto.** Los phishing viven horas; el texto del
+     correo sigue ahí para siempre.
+  5. **Es inmediato y determinista:** mil enlaces por segundo y el mismo veredicto siempre.
+- **Qué se pierde, y hay que decirlo:** no ve redirecciones ni el destino final de un
+  acortador, no ve el contenido de la página, no valida el certificado y no detecta un
+  formulario falso alojado dentro de un dominio legítimo.
+- **Cómo se haría un escaneo real, si algún día hiciera falta:** un contenedor desechable
+  sin acceso a la red interna, con navegador automático, límite de tiempo, captura del DOM
+  y de la pantalla, y registro de todo. Es otro producto: infraestructura que mantener,
+  dependencias que actualizar y un coste por enlace.
+- **Cómo trabajan los equipos de verdad:** triaje estático sobre todo lo que llega, y
+  sandbox solo para lo que ya dio positivo. Esta herramienta es el primer filtro, el que no
+  cuesta nada y no toca la red; el sandbox es el segundo, para unos pocos.
+
+---
+
 ## Preguntas que también conviene tener preparadas
 
 **«¿Qué pasa si alguien intenta tumbar la trampa?»**
