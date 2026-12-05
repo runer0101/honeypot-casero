@@ -21,7 +21,10 @@ con `scripts/demo.sh`.
 
 ## Requisitos
 
-Rust 1.74 o superior. Nada más: sin Python, sin Docker, sin red.
+Para **usar** el binario descargado no hay que instalar nada: solo `libc`, que ya está en
+cualquier Linux, macOS o Windows. Sin Python, sin Docker, sin red.
+
+Para **compilarlo desde el código** hace falta Rust 1.74 o superior, y nada más.
 
 ```bash
 git clone https://github.com/runer0101/honeypot-casero.git
