@@ -59,6 +59,11 @@ target/release/honeypot show --log logs/honeypot.jsonl
 target/release/honeypot show --log logs/honeypot.jsonl --json
 ```
 
+Así se ve el visor después de una sesión del atacante simulado: credenciales probadas,
+órdenes ejecutadas y descargas intentadas.
+
+![El visor del honeypot en la terminal](docs/captura-visor.png)
+
 Demostración completa en un comando:
 
 ```bash

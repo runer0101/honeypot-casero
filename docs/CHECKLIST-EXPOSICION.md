@@ -53,8 +53,11 @@ Diez puntos, verificables en cinco minutos. Márcalos con una línea al lado.
       ```
 
 - [ ] **11. El log de ejemplo está limpio.** El archivo `logs/honeypot-servidor.log` va en el
-      repositorio: no puede contener la ruta de tu equipo.
+      repositorio: no puede contener la ruta de tu equipo. La demo escribe su traza en
+      `logs/demo-servidor.log`, que Git ignora, así que ensayar no ensucia el ejemplo.
+      Para regenerarlo a propósito:
       ```bash
+      TRAZA=logs/honeypot-servidor.log scripts/demo.sh
       grep -n "/home/" logs/honeypot-servidor.log && echo "corregir antes de subirlo"
       ```
 

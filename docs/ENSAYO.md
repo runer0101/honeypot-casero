@@ -72,7 +72,7 @@ minutos bastan.
 | Fallo | Qué hacer |
 | --- | --- |
 | Los puertos 2222/8080 están ocupados | `SSH_PORT=32222 HTTP_PORT=38080 scripts/demo.sh` |
-| La trampa no levanta | `cat logs/honeypot-servidor.log` para ver el error |
+| La trampa no levanta | `cat logs/demo-servidor.log` para ver el error |
 | El binario no arranca en el equipo del aula | usar el video de respaldo |
 | La sala no tiene internet | no importa: la demo no usa internet |
 

@@ -2,3 +2,5 @@
 **/*.rs.bk
 logs/*.jsonl
 *.jsonl
+# Traza de la demo: se regenera en cada ejecución, no se versiona.
+logs/demo-servidor.log

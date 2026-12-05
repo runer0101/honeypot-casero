@@ -15,7 +15,9 @@ HTTP_PORT="${HTTP_PORT:-8080}"
 # Ruta relativa a propósito: el log de ejemplo que se entrega no debe filtrar la
 # ruta del equipo donde se generó.
 LOG="${LOG:-logs/honeypot.jsonl}"
-TRAZA="${TRAZA:-$RAIZ/logs/honeypot-servidor.log}"
+# La traza de la demo va a un archivo aparte, ignorado por Git: el log de ejemplo que se
+# versiona (logs/honeypot-servidor.log) no debe ensuciarse cada vez que se ensaya.
+TRAZA="${TRAZA:-$RAIZ/logs/demo-servidor.log}"
 
 say() { printf '\n\033[1;36m=== %s ===\033[0m\n' "$1"; }
 
