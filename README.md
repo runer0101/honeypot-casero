@@ -169,3 +169,21 @@ completa y comprueban que cada orden del atacante queda emparejada con su respue
 
 Material para un laboratorio controlado y **autorizado**. Todo corre en `127.0.0.1`, las
 credenciales son inventadas y ninguna trampa toca sistemas de terceros.
+
+### Si quiere usarlo en su empresa
+
+Un honeypot en una red corporativa captura datos de quien se conecta: direcciones IP,
+horas y credenciales que prueba. Antes de ponerlo en producción hacen falta cuatro cosas
+por escrito:
+
+1. **Autorización** del responsable de la red y de la dirección, con el alcance exacto:
+   qué direcciones, qué puertos y qué periodo.
+2. **Aviso** a quien corresponda según la normativa aplicable: la información a los
+   empleados y la base jurídica del tratamiento allí donde se despliegue, y la normativa de
+   protección de datos personales vigente en su país.
+3. **Conservación corta** del registro, con un plazo definido y acceso restringido.
+4. **Un responsable** con nombre que pueda responder de lo registrado.
+
+Esta herramienta escucha solo en loopback, así que tal como se entrega **no sirve** para
+una red corporativa: es un laboratorio para ver cómo se comporta un ataque. Convertirla en
+un sensor de producción es otro proyecto, con esas cuatro cosas resueltas.

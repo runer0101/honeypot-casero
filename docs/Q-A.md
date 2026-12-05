@@ -177,9 +177,8 @@ la solución. Nunca defender más de lo que la herramienta hace.
 ## 6. «Noté que `airbnb.com` me daba positivo. ¿Es un falso positivo?»
 
 **Respuesta corta:**
-> «Lo era, y por eso lo cambiamos en la v0.4.0: la marca tiene que aparecer como palabra
-> completa o al principio de la etiqueta. Antes cualquier subcadena servía, y «bnb» se
-> encontraba dentro de «airbnb».»
+> «Lo era, y se corrigió en dos pasos. Ahora la marca cuenta cuando es una palabra de la
+> etiqueta o cuando va seguida solo de dígitos, nunca como simple prefijo.»
 
 **Respuesta completa:**
 
@@ -187,15 +186,22 @@ la solución. Nunca defender más de lo que la herramienta hace.
   etiqueta completa buscando la marca como **subcadena**. Con la marca «bnb» (Banco
   Nacional de Bolivia) eso hacía que `airbnb.com` se marcara como `marca_falsa` con tres
   puntos: un sitio legítimo, con veredicto medio.
-- **Cómo se corrigió.** Ahora la marca tiene que aparecer como **palabra completa**
-  («paypal-seguro», «bcp-verificar») o **al principio** de una etiqueta («paypalseguro»).
-  Con eso `airbnb.com`, `pineapple.com` y `www.bancounion.com.bo` salen limpios, y en
-  cambio `paypal-seguro.com`, `bcp-verificar.com` y `bnb-seguro.com` se siguen detectando.
-  Hay una prueba que lo fija, para que no vuelva a pasar.
-- **El coste de la corrección, dicho en voz alta:** un dominio que **pega** la marca al
-  final (`mypaypal.com`) hoy no se marca. Se aceptó ese límite a propósito: aceptar el
-  final obligaría a marcar `pineapple.com` como si fuera `apple`, y un falso positivo sobre
-  un sitio legítimo se ve mucho más que un falso negativo difícil de imagining.
+- **La primera corrección no bastó.** Exigir la marca como palabra completa **o al
+  principio de la etiqueta** arregló `airbnb.com`, pero marcaba como fraude siete dominios
+  reales de las propias marcas vigiladas: `googleapis.com`, `amazonaws.com`,
+  `microsoftonline.com`, `paypalobjects.com`, `googlesyndication.com`, `applesauce.com` y
+  `whatsappbusiness.com`. Bastaba un prefijo compartido.
+- **Cómo quedó.** La marca cuenta cuando aparece como **palabra completa**
+  («paypal-seguro», «bcp-verificar») o cuando va seguida **solo de dígitos** («paypal2»).
+  `airbnb.com`, `googleapis.com` y `amazonaws.com` salen limpios; `paypal-seguro.com`,
+  `bcp-verificar.com` y `bnb-seguro.com` se siguen detectando, y hay una prueba que lo
+  fija. Una marca puede declarar **varios sitios oficiales**, así que `mercadolibre.com` y
+  `mercadolibre.com.bo` quedan los dos fuera del análisis.
+- **El coste de la corrección, dicho en voz alta:** una etiqueta que **pega** la marca a
+  otra palabra sin separador (`paypalseguro.com`, `mypaypal.com`) no se marca. Se aceptó
+  ese límite a propósito: aceptar cualquier prefijo marcaba la infraestructura legítima de
+  las marcas, y un falso positivo sobre un sitio real se ve mucho más que un falso
+  negativo difícil de imaginar.
 - **La lección, que es la misma de siempre:** un detector que nunca se equivoca no existe.
   Lo que importa es que cada acierto y cada error se pueda explicar.
 
@@ -230,10 +236,11 @@ la solución. Nunca defender más de lo que la herramienta hace.
 ## Preguntas que también conviene tener preparadas
 
 **«¿Qué pasa si alguien intenta tumbar la trampa?»**
-> «La trampa tiene cuatro límites: 10 credenciales por sesión, 5 minutos de sesión (tope
-> absoluto, no solo de inactividad), líneas de 8 KiB como máximo y un timeout de escritura.
-> El que se queda callado, el que manda una línea infinita y el que abre la conexión y no
-> lee, cierran su sesión y quedan anotados en el registro.»
+> «La trampa tiene seis límites: 10 credenciales por sesión, 5 minutos de sesión como tope
+> absoluto, líneas de 8 KiB, timeout de escritura, cuerpos HTTP de más de 4 KiB rechazados
+> con 413 y rotación del registro al pasar de 8 MiB. El que se queda callado, el que manda
+> una línea infinita y el que abre la conexión y no lee, cierran su sesión y quedan
+> anotados en el registro.»
 
 
 **«¿Qué pasa si el phishing usa un dominio real, dentro de `facebook.com`?»**
