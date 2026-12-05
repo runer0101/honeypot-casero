@@ -200,6 +200,22 @@ este orden:
 
 ---
 
+## Si preguntan por el inspector dinámico
+
+El analizador **no abre** el enlace: por eso no avisa al atacante, no expone la máquina y no
+regala qué enlaces investiga la empresa. Cuando hace falta saber a dónde lleva, el repositorio
+trae `phishing-inspector`, que sí lo abre **dentro de una jaula**:
+
+```bash
+scripts/aislar.sh http://acortador.ejemplo/abc
+```
+
+Sigue hasta cinco redirecciones, detecta bucles, avisa si el certificado está roto o si el
+destino cambia de dominio, y termina con el veredicto del destino final: las dos piezas, una
+detrás de la otra. No corre fuera del aislador: comprueba que no ve el sistema real y se niega
+si no lo está. Con `scripts/sandbox.sh` además lo renderiza en un navegador **sin red** y deja
+una captura.
+
 ## Si el tiempo aprieta
 
 | Sobra | Recorta |

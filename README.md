@@ -13,7 +13,8 @@ servicio real, deja entrar al atacante y **graba todo lo que hace**.
 - Visor para leer el registro como texto, y un atacante simulado para la demostración
 
 El proyecto hermano es [`analizador-phishing`](../analizador-phishing): un detector de
-enlaces de phishing que **no visita los enlaces**, con su demo en vivo en el navegador
+enlaces de phishing que **no visita los enlaces** —y, cuando hace falta saber a dónde lleva,
+un inspector que los abre dentro de una jaula—, con su demo en vivo en el navegador
 (<https://runer0101.github.io/analizador-phishing/>), donde el análisis ocurre en el
 equipo del visitante. La trampa, en cambio, es una herramienta de terminal: necesita
 sockets reales, así que **no tiene versión web** y se demuestra en un laboratorio local
