@@ -138,6 +138,16 @@ impl EventLog {
                 .file
                 .lock()
                 .map_err(|_| io::Error::other("el mutex del registro quedó envenenado"))?;
+            // La trampa abre el registro una vez y no lo vuelve a abrir: si la rotación
+            // solo mirase el tamaño al abrir, un servidor de semanas llenaría el disco y
+            // después perdería todos los eventos.
+            if guard.metadata()?.len() >= self.max_bytes {
+                rotar_si_ya_crecio(&self.path, self.max_bytes)?;
+                *guard = OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&self.path)?;
+            }
             writeln!(guard, "{}", event.to_json())?;
             guard.flush()?;
             // Cada cierto número de eventos se fuerza también al disco: un corte de
@@ -150,14 +160,7 @@ impl EventLog {
         }
 
         if self.echo.load(Ordering::Relaxed) {
-            let mut line = format!(
-                "{} [{}] {} {}",
-                event.ts, event.service, event.peer, event.event
-            );
-            for (key, value) in &event.fields {
-                line.push_str(&format!(" {key}={value}"));
-            }
-            println!("{line}");
+            println!("{}", linea_de_eco(event));
         }
         Ok(())
     }
@@ -172,8 +175,40 @@ impl EventLog {
     }
 }
 
-/// Aparta el registro ya grande como `<archivo>.1` para empezar uno nuevo.
+/// Línea legible para el eco en pantalla, con los caracteres de control escapados.
 ///
+/// Un valor enviado por el cliente no puede partir el eco en dos líneas: si pudiera,
+/// forjaría un evento falso en la terminal del operador.
+fn linea_de_eco(event: &Event) -> String {
+    let mut line = format!(
+        "{} [{}] {} {}",
+        visible(&event.ts),
+        event.service,
+        visible(&event.peer),
+        event.event
+    );
+    for (key, value) in &event.fields {
+        line.push_str(&format!(" {}={}", visible(key), visible(value)));
+    }
+    line
+}
+
+/// Sustituye los caracteres de control por su forma visible.
+fn visible(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{{{:x}}}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Aparta el registro ya grande como `<archivo>.1` para empezar uno nuevo.
 /// Solo se conserva una generación anterior: la de más antes se sustituye.
 fn rotar_si_ya_crecio(path: &Path, max_bytes: u64) -> io::Result<()> {
     let tamano = match fs::metadata(path) {
@@ -481,6 +516,67 @@ mod tests {
         assert!(
             respaldo_texto.contains("\"n\":\"1\""),
             "contenido: {respaldo_texto}"
+        );
+
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&respaldo);
+    }
+
+    #[test]
+    fn el_eco_no_deja_forjar_lineas() {
+        let evento = Event::new("ssh", "login_attempt", "127.0.0.1:1", "s-1").with(
+            "user",
+            "root\n2026-01-01T00:00:00Z [ssh] 10.0.0.9:1 login_accepted",
+        );
+        let linea = linea_de_eco(&evento);
+        assert_eq!(
+            linea.lines().count(),
+            1,
+            "un evento tiene que ocupar una sola línea en pantalla: {linea}"
+        );
+        assert!(
+            !linea.contains('\n') && !linea.contains('\r'),
+            "no puede quedar un salto de línea real: {linea}"
+        );
+        assert!(
+            linea.contains("root\\n"),
+            "el salto de línea tiene que verse escapado: {linea}"
+        );
+    }
+
+    #[test]
+    fn rota_el_registro_sin_reabrirlo() {
+        let path = std::env::temp_dir().join("honeypot-log-caliente-test.jsonl");
+        let respaldo = std::env::temp_dir().join("honeypot-log-caliente-test.jsonl.1");
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&respaldo);
+
+        // La trampa abre el registro una sola vez al arrancar: no vuelve a abrirlo.
+        let log = EventLog::open_con_maximo(&path, 1024).expect("no se pudo abrir el log");
+        for _ in 0..500 {
+            log.append(&Event::new("ssh", "command", "127.0.0.1:1", "s-1").with("command", "ls"))
+                .expect("no se pudo escribir");
+        }
+        drop(log);
+
+        assert!(
+            respaldo.exists(),
+            "el registro debe rotar mientras el servidor corre, no solo al abrirlo"
+        );
+        let viejo = std::fs::read_to_string(&respaldo).expect("no se pudo leer el respaldo");
+        let nuevo = std::fs::read_to_string(&path).expect("no se pudo leer el registro");
+        assert!(
+            !nuevo.is_empty(),
+            "después de rotar hay que seguir escribiendo en el archivo nuevo"
+        );
+        assert!(
+            viejo.lines().count() + nuevo.lines().count() <= 500,
+            "rotar no puede duplicar eventos"
+        );
+        let tamano = std::fs::metadata(&path).expect("sin metadatos").len();
+        assert!(
+            tamano <= 1024 + 256,
+            "el registro no puede crecer sin límite: {tamano} bytes"
         );
 
         let _ = std::fs::remove_file(&path);

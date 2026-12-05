@@ -157,7 +157,7 @@ honeypot-casero/
 ## Verificación
 
 ```bash
-cargo test                                              # 38 pruebas
+cargo test                                              # todas las pruebas
 cargo clippy --all-targets -- -D warnings
 cargo fmt -- --check
 ```

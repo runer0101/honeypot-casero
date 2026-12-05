@@ -20,12 +20,12 @@ Uso:
   honeypot --help
 
 Notas:
-  · El honeypot solo acepta direcciones de loopback (127.0.0.1 o ::1).
+  · El honeypot solo acepta direcciones de loopback (127.0.0.0/8 o ::1).
   · La trampa SSH es una emulación de banner y prompt en texto, no un servidor SSH real.
   · La trampa web nunca autentica a nadie: solo registra lo que se le envía.
 ";
 
-const LEGAL_NOTE: &str = "el honeypot solo acepta direcciones de loopback (127.0.0.1 o ::1); \
+const LEGAL_NOTE: &str = "el honeypot solo acepta direcciones de loopback (127.0.0.0/8 o ::1); \
 este laboratorio es una actividad autorizada";
 
 fn main() -> ExitCode {
@@ -180,7 +180,7 @@ fn run_attack(args: &[String]) -> Result<ExitCode, String> {
         .map_err(|_| format!("destino inválido: {target}"))?;
     if !trap::is_loopback(&address) {
         return Err(
-            "el cliente de ataque solo se conecta a direcciones de loopback (127.0.0.1 o ::1); \
+            "el cliente de ataque solo se conecta a direcciones de loopback (127.0.0.0/8 o ::1); \
              este material es para un laboratorio autorizado"
                 .to_string(),
         );

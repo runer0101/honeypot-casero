@@ -47,7 +47,7 @@ const MAX_BODY_BYTES: usize = 4_096;
 const MAX_LINE_BYTES: usize = 8_192;
 
 /// Mensaje que se usa cuando alguien intenta escuchar fuera del loopback.
-const LOOPBACK_ONLY: &str = "el honeypot solo acepta direcciones de loopback (127.0.0.1 o ::1); \
+const LOOPBACK_ONLY: &str = "el honeypot solo acepta direcciones de loopback (127.0.0.0/8 o ::1); \
 este laboratorio es una actividad autorizada";
 
 /// `true` para las direcciones de loopback en las que la trampa puede escuchar.

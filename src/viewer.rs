@@ -40,8 +40,10 @@ pub struct Session {
 
 /// Lee el registro y agrupa los eventos por sesión.
 pub fn read_sessions(path: &Path) -> Result<Vec<Session>, String> {
-    let content =
-        fs::read_to_string(path).map_err(|e| format!("no se pudo leer {}: {e}", path.display()))?;
+    let bytes = fs::read(path).map_err(|e| format!("no se pudo leer {}: {e}", path.display()))?;
+    // Un corte a media escritura deja un byte suelto al final del archivo. Perder todo
+    // el registro por ese byte sería perder la única evidencia que queda.
+    let content = String::from_utf8_lossy(&bytes);
 
     // El índice de sesiones evita buscar una por una: agrupar ya no cuesta un
     // cuadrado en el número de sesiones.
@@ -521,5 +523,28 @@ mod tests {
         assert!(sessions.is_empty());
         assert!(render(&sessions).contains("vacío"));
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn un_byte_invalido_no_pierde_el_resto() {
+        let path = std::env::temp_dir().join("honeypot-viewer-utf8-roto.jsonl");
+        let evento = "{\"ts\":\"2026-01-01T00:00:00Z\",\"service\":\"ssh\",\"event\":\"connect\",\"peer\":\"127.0.0.1:1\",\"session\":\"s-1\"}\n";
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(evento.as_bytes());
+        // Un corte a media escritura deja un byte suelto al final del archivo.
+        bytes.push(0xFF);
+        std::fs::write(&path, &bytes).expect("no se pudo escribir el archivo");
+
+        let sessions = read_sessions(&path)
+            .expect("un byte inválido no puede hacer perder el registro entero");
+        assert_eq!(sessions.len(), 1, "el evento legible tiene que sobrevivir");
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn un_archivo_que_no_existe_sigue_siendo_un_error() {
+        let path = std::env::temp_dir().join("honeypot-viewer-no-existe.jsonl");
+        let _ = std::fs::remove_file(&path);
+        assert!(read_sessions(&path).is_err());
     }
 }
