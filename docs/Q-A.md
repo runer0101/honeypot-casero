@@ -236,9 +236,10 @@ la solución. Nunca defender más de lo que la herramienta hace.
 ## 8. «¿Por qué no abre el enlace y lo escanea de verdad?»
 
 **Respuesta corta:**
-> «Porque abrirlo cambia lo que la herramienta es. Al abrirlo, el atacante se entera de que
-> lo investigan, la máquina se expone a lo que haya al otro lado y el enlace sale del
-> equipo. Analizar solo el texto evita las tres cosas y responde en un milisegundo.»
+> «Porque abrirlo cambia lo que la herramienta es: el atacante se entera de que lo
+> investigan, la máquina se expone a lo que haya al otro lado y el enlace sale del equipo.
+> Por eso el analizador no abre nada, y cuando hace falta abrirlo existe una pieza aparte,
+> el inspector dinámico, que lo hace dentro de una jaula y con la red local prohibida.»
 
 **Respuesta completa:**
 
@@ -266,6 +267,10 @@ la solución. Nunca defender más de lo que la herramienta hace.
 - **Cómo trabajan los equipos de verdad:** triaje estático sobre todo lo que llega, y
   sandbox solo para lo que ya dio positivo. Esta herramienta es el primer filtro, el que no
   cuesta nada y no toca la red; el sandbox es el segundo, para unos pocos.
+- **Qué hay hoy, entonces: las dos cosas, separadas.** El analizador no abre nada nunca.
+  `phishing-inspector` abre el enlace dentro de `bwrap` —sin acceso a tus archivos, sin
+  direcciones privadas, sin ejecutar JavaScript— y dice a dónde lleva, salto a salto. El
+  estático es el primer filtro; el inspector, el segundo.
 
 ---
 
