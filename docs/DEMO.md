@@ -4,7 +4,7 @@ Paso a paso de las tres demostraciones y qué hacer cuando el aula falla. Todo e
 funciona **sin internet**: la demo web es un extra, no una dependencia.
 
 Complementos: [`GUION.md`](GUION.md) (qué decir y cuándo) ·
-[`CHECKLIST-EXPOSICION.md`](CHECKLIST-EXPOSICION.md) (los diez puntos del día) ·
+[`CHECKLIST-EXPOSICION.md`](CHECKLIST-EXPOSICION.md) (los once puntos del día) ·
 [`ENSAYO.md`](ENSAYO.md) (ensayo en casa).
 
 ---

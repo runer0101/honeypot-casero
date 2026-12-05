@@ -146,7 +146,7 @@ honeypot-casero/
 │   ├── Q-A.md            # preguntas del jurado y respuestas
 │   ├── DIAPOSITIVAS.md   # diapositivas 6 a 10
 │   ├── ENSAYO.md         # ensayo sin internet y plan B
-│   ├── CHECKLIST-EXPOSICION.md # los diez puntos del día de la exposición
+│   ├── CHECKLIST-EXPOSICION.md # los once puntos del día de la exposición
 │   └── captura-demo.png  # captura real de la demostración
 └── scripts/demo.sh   # la demostración del honeypot en un comando
 ```
