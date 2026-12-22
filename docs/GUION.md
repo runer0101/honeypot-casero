@@ -6,9 +6,9 @@
 Este documento está duplicado en los dos repositorios para que el guion completo esté a
 mano en cualquiera de los dos:
 
-- [`analizador-phishing`](../analizador-phishing) — detecta enlaces de phishing **sin
+- [`analizador-phishing`](https://github.com/runer0101/analizador-phishing) — detecta enlaces de phishing **sin
   visitarlos**.
-- [`honeypot-casero`](../honeypot-casero) — registra lo que hace el atacante cuando entra.
+- [`honeypot-casero`](https://github.com/runer0101/honeypot-casero) — registra lo que hace el atacante cuando entra.
 
 Materiales relacionados: [`DEMO.md`](DEMO.md) (paso a paso y plan B) ·
 [`Q-A.md`](Q-A.md) (preguntas del jurado) · [`DIAPOSITIVAS.md`](DIAPOSITIVAS.md) ·

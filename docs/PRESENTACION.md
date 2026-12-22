@@ -12,9 +12,9 @@ repositorios para que todo esté a mano en el stand:
 
 Los dos proyectos:
 
-- [`analizador-phishing`](../analizador-phishing) — detecta enlaces de phishing **sin
+- [`analizador-phishing`](https://github.com/runer0101/analizador-phishing) — detecta enlaces de phishing **sin
   visitarlos**.
-- [`honeypot-casero`](../honeypot-casero) — registra lo que hace el atacante cuando entra.
+- [`honeypot-casero`](https://github.com/runer0101/honeypot-casero) — registra lo que hace el atacante cuando entra.
 - `phishing-inspector` — la tercera pieza, en este mismo repositorio: cuando el primero da
   positivo, abre el enlace dentro de una jaula (`scripts/aislar.sh`) y dice a dónde lleva de
   verdad; con `scripts/sandbox.sh` además lo renderiza en un navegador **sin red** y deja una
