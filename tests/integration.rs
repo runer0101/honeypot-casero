@@ -3,7 +3,7 @@
 
 use honeypot::log::EventLog;
 use honeypot::trap;
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -742,5 +742,168 @@ fn un_cuerpo_no_utf8_guarda_el_hexadecimal_exacto() {
         "el hexadecimal va en minúsculas y sin espacios: {hex}"
     );
 
+    let _ = std::fs::remove_file(&log_path);
+}
+
+/// Comprueba que la trampa cerró la conexión sobrante sin responder nada.
+fn sin_respuesta(stream: &mut TcpStream, peticion: Option<&[u8]>) {
+    if let Some(datos) = peticion {
+        let _ = stream.write_all(datos);
+    }
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let mut buffer = [0u8; 256];
+    match stream.read(&mut buffer) {
+        Ok(0) => {}
+        Ok(count) => panic!(
+            "la conexión sobrante no debía recibir respuesta: {}",
+            String::from_utf8_lossy(&buffer[..count])
+        ),
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::ConnectionReset | ErrorKind::BrokenPipe | ErrorKind::UnexpectedEof
+            ) => {}
+        Err(error) => panic!("la conexión sobrante debía cerrarse, no esperar: {error}"),
+    }
+}
+
+/// Con el cupo lleno, la trampa SSH cierra la conexión sobrante sin crear otra
+/// sesión, y lo anota; al terminar una sesión el cupo se libera.
+#[test]
+fn la_trampa_ssh_limita_las_conexiones_simultaneas() {
+    let log_path = temp_log("honeypot-it-limite-conexiones-ssh.jsonl");
+    let log = Arc::new(EventLog::open(&log_path).expect("no se pudo abrir el registro"));
+    let address = trap::start_ssh_trap("127.0.0.1:0".parse().unwrap(), Arc::clone(&log))
+        .expect("no se pudo abrir la trampa SSH");
+
+    let mut activas = Vec::new();
+    for _ in 0..trap::MAX_CONEXIONES_SIMULTANEAS {
+        let mut stream = TcpStream::connect(address).expect("no se pudo conectar");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut buffer = String::new();
+        read_until(&mut stream, &mut buffer, "login: ");
+        activas.push(stream);
+    }
+
+    // La conexión que sobra se cierra sin banner ni prompt.
+    let mut sobrante = TcpStream::connect(address).expect("no se pudo conectar");
+    sin_respuesta(&mut sobrante, None);
+
+    // Se libera una sesión y el cupo vuelve a admitir una conexión nueva.
+    let liberada = activas.remove(0);
+    let _ = liberada.shutdown(std::net::Shutdown::Both);
+    drop(liberada);
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    let mut buffer = String::new();
+    let mut nueva = None;
+    while std::time::Instant::now() < deadline {
+        let mut stream = TcpStream::connect(address).expect("no se pudo reconectar");
+        stream
+            .set_read_timeout(Some(Duration::from_millis(200)))
+            .unwrap();
+        let mut chunk = [0u8; 128];
+        match stream.read(&mut chunk) {
+            Ok(count) if count > 0 => {
+                buffer.push_str(&String::from_utf8_lossy(&chunk[..count]));
+                if buffer.contains("SSH-2.0") {
+                    nueva = Some(stream);
+                    break;
+                }
+            }
+            _ => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
+    let mut nueva = nueva.expect("el cupo debía liberarse al cerrar una sesión");
+    nueva
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    read_until(&mut nueva, &mut buffer, "login: ");
+
+    std::thread::sleep(Duration::from_millis(200));
+    let content = std::fs::read_to_string(&log_path).expect("no se pudo leer el registro");
+    assert!(
+        content.contains("\"event\":\"limite_conexiones\""),
+        "debía anotarse la conexión rechazada: {content}"
+    );
+    assert!(
+        content.contains(&format!(
+            "\"maximo\":\"{}\"",
+            trap::MAX_CONEXIONES_SIMULTANEAS
+        )),
+        "el evento debe llevar el máximo aplicado: {content}"
+    );
+
+    drop(activas);
+    drop(nueva);
+    let _ = std::fs::remove_file(&log_path);
+}
+
+/// Con el cupo lleno, la trampa web cierra la conexión sobrante sin responder; al
+/// terminar una sesión el cupo se libera.
+#[test]
+fn la_trampa_web_limita_las_conexiones_simultaneas() {
+    let log_path = temp_log("honeypot-it-limite-conexiones-http.jsonl");
+    let log = Arc::new(EventLog::open(&log_path).expect("no se pudo abrir el registro"));
+    let address = trap::start_http_trap("127.0.0.1:0".parse().unwrap(), Arc::clone(&log))
+        .expect("no se pudo abrir la trampa web");
+
+    let mut activas = Vec::new();
+    for _ in 0..trap::MAX_CONEXIONES_SIMULTANEAS {
+        let stream = TcpStream::connect(address).expect("no se pudo conectar");
+        // Sin enviar la petición completa, la sesión queda abierta y ocupa su cupo.
+        activas.push(stream);
+    }
+    // Se le da al aceptador un momento para atender las conexiones abiertas.
+    std::thread::sleep(Duration::from_millis(200));
+
+    let mut sobrante = TcpStream::connect(address).expect("no se pudo conectar");
+    sin_respuesta(
+        &mut sobrante,
+        Some(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"),
+    );
+
+    let liberada = activas.remove(0);
+    let _ = liberada.shutdown(std::net::Shutdown::Both);
+    drop(liberada);
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    let mut recuperada = false;
+    while std::time::Instant::now() < deadline {
+        let mut stream = TcpStream::connect(address).expect("no se pudo reconectar");
+        let _ = stream.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+        stream
+            .set_read_timeout(Some(Duration::from_millis(300)))
+            .unwrap();
+        let mut respuesta = String::new();
+        if stream.read_to_string(&mut respuesta).is_ok() && respuesta.starts_with("HTTP/1.1 200 OK")
+        {
+            recuperada = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(
+        recuperada,
+        "el cupo debía liberarse al cerrar una sesión web"
+    );
+
+    std::thread::sleep(Duration::from_millis(200));
+    let content = std::fs::read_to_string(&log_path).expect("no se pudo leer el registro");
+    assert!(
+        content.contains("\"event\":\"limite_conexiones\""),
+        "debía anotarse la conexión rechazada: {content}"
+    );
+    assert!(
+        content.contains(&format!(
+            "\"maximo\":\"{}\"",
+            trap::MAX_CONEXIONES_SIMULTANEAS
+        )),
+        "el evento debe llevar el máximo aplicado: {content}"
+    );
+
+    drop(activas);
     let _ = std::fs::remove_file(&log_path);
 }

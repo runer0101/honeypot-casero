@@ -4,7 +4,7 @@ use crate::log::{Event, EventLog};
 use crate::shell;
 use std::io::{BufReader, ErrorKind, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -22,6 +22,14 @@ pub const MAX_FAILED_ATTEMPTS: usize = 2;
 /// Si el cliente insiste de más, la trampa lo echa y lo anota: así se distingue un
 /// atacante real de un script mal configurado.
 pub const MAX_INTENTOS: usize = 10;
+
+/// Máximo de conexiones que cada trampa atiende a la vez.
+///
+/// Al llegar al tope, las conexiones nuevas se cierran en el bucle de aceptación y el
+/// intento se anota (`limite_conexiones`), sin crear otro hilo: un cliente no puede
+/// multiplicar hilos ni agotar la máquina abriendo conexiones en masa. En cuanto una
+/// sesión termina, su cupo queda libre para la siguiente.
+pub const MAX_CONEXIONES_SIMULTANEAS: usize = 32;
 
 /// Tiempo máximo para leer el cuerpo de una petición.
 ///
@@ -55,6 +63,53 @@ pub fn is_loopback(address: &IpAddr) -> bool {
     address.is_loopback()
 }
 
+/// Cuenta las conexiones activas de una trampa y reparte su cupo máximo.
+struct Cupo {
+    activas: Arc<AtomicUsize>,
+}
+
+/// Cupo reservado por una conexión; se devuelve cuando termina su sesión.
+struct CupoActivo {
+    activas: Arc<AtomicUsize>,
+}
+
+impl Cupo {
+    fn nuevo() -> Cupo {
+        Cupo {
+            activas: Arc::new(AtomicUsize::new(0)),
+        }
+    }
+
+    /// Reserva un cupo si queda alguna conexión disponible; si no, devuelve `None`.
+    fn reservar(&self) -> Option<CupoActivo> {
+        let mut actuales = self.activas.load(Ordering::Relaxed);
+        loop {
+            if actuales >= MAX_CONEXIONES_SIMULTANEAS {
+                return None;
+            }
+            match self.activas.compare_exchange_weak(
+                actuales,
+                actuales + 1,
+                Ordering::AcqRel,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => {
+                    return Some(CupoActivo {
+                        activas: Arc::clone(&self.activas),
+                    })
+                }
+                Err(nuevos) => actuales = nuevos,
+            }
+        }
+    }
+}
+
+impl Drop for CupoActivo {
+    fn drop(&mut self) {
+        self.activas.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 /// Levanta la trampa tipo SSH en `bind` y devuelve la dirección realmente escuchada.
 pub fn start_ssh_trap(bind: SocketAddr, log: Arc<EventLog>) -> std::io::Result<SocketAddr> {
     // La guarda vive aquí, no solo en la CLI: quien use la biblioteca también queda
@@ -68,6 +123,7 @@ pub fn start_ssh_trap(bind: SocketAddr, log: Arc<EventLog>) -> std::io::Result<S
     let listener = TcpListener::bind(bind)?;
     let local = listener.local_addr()?;
     let sessions = Arc::new(AtomicU64::new(0));
+    let cupo = Cupo::nuevo();
 
     std::thread::spawn(move || {
         for stream in listener.incoming() {
@@ -75,9 +131,22 @@ pub fn start_ssh_trap(bind: SocketAddr, log: Arc<EventLog>) -> std::io::Result<S
                 Ok(stream) => stream,
                 Err(_) => break,
             };
+            let reserva = match cupo.reservar() {
+                Some(reserva) => reserva,
+                None => {
+                    // Al tope: se anota y se cierra aquí mismo, sin crear otro hilo.
+                    let peer = peer_address(&stream);
+                    let _ = log.append(
+                        &Event::new("ssh", "limite_conexiones", &peer, "rechazada")
+                            .with("maximo", &MAX_CONEXIONES_SIMULTANEAS.to_string()),
+                    );
+                    continue;
+                }
+            };
             let log = Arc::clone(&log);
             let sessions = Arc::clone(&sessions);
-            std::thread::spawn(move || {
+            let _ = std::thread::Builder::new().spawn(move || {
+                let _reserva = reserva;
                 let id = sessions.fetch_add(1, Ordering::Relaxed) + 1;
                 serve_ssh_session(stream, &log, &format!("s-{id}"));
             });
@@ -260,6 +329,7 @@ pub fn start_http_trap(bind: SocketAddr, log: Arc<EventLog>) -> std::io::Result<
     let listener = TcpListener::bind(bind)?;
     let local = listener.local_addr()?;
     let sessions = Arc::new(AtomicU64::new(0));
+    let cupo = Cupo::nuevo();
 
     std::thread::spawn(move || {
         for stream in listener.incoming() {
@@ -267,9 +337,22 @@ pub fn start_http_trap(bind: SocketAddr, log: Arc<EventLog>) -> std::io::Result<
                 Ok(stream) => stream,
                 Err(_) => break,
             };
+            let reserva = match cupo.reservar() {
+                Some(reserva) => reserva,
+                None => {
+                    // Al tope: se anota y se cierra aquí mismo, sin crear otro hilo.
+                    let peer = peer_address(&stream);
+                    let _ = log.append(
+                        &Event::new("http", "limite_conexiones", &peer, "rechazada")
+                            .with("maximo", &MAX_CONEXIONES_SIMULTANEAS.to_string()),
+                    );
+                    continue;
+                }
+            };
             let log = Arc::clone(&log);
             let sessions = Arc::clone(&sessions);
-            std::thread::spawn(move || {
+            let _ = std::thread::Builder::new().spawn(move || {
+                let _reserva = reserva;
                 let id = sessions.fetch_add(1, Ordering::Relaxed) + 1;
                 serve_http_session(stream, &log, &format!("h-{id}"));
             });

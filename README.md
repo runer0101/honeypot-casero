@@ -96,6 +96,12 @@ texto**, no un servidor SSH real: un `ssh` de verdad no entra. Al conectar:
 `POST /login` registra usuario y contraseña y responde siempre «Sesión iniciada»: **no
 autentica a nadie** y no da acceso a ningún recurso real.
 
+**Límite de conexiones** (las dos trampas). Cada trampa atiende como máximo **32**
+conexiones simultáneas (`MAX_CONEXIONES_SIMULTANEAS` en `src/trap.rs`). Al llegar al
+tope, las conexiones nuevas se cierran en el bucle de aceptación y el intento queda
+anotado (`limite_conexiones`), sin crear otro hilo; en cuanto una sesión termina, su
+cupo se libera. Por debajo del tope el comportamiento no cambia.
+
 ## El registro
 
 JSONL: un objeto JSON por línea, con `ts` (ISO-8601 UTC), `service`, `event`, `peer`,

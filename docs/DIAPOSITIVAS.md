@@ -54,9 +54,9 @@ Sesión 1 · ssh · 127.0.0.1:47956 · 14 eventos
 - El «atacante» es un script del propio proyecto: bucle cerrado, cero terceros
 - Credenciales sintéticas; la dirección de descarga es del rango reservado de pruebas
 - Límites de la sesión: 10 credenciales, 5 minutos, líneas de 8 KiB, `413` si el cuerpo
-  HTTP es enorme, y el registro rota al pasar de 8 MiB
-- Trabajo futuro: transporte SSH real (o Cowrie), pool de conexiones, base de datos,
-  avisos por IP nueva y panel web de sesiones
+  HTTP es enorme, 32 conexiones simultáneas por trampa y el registro rota al pasar de 8 MiB
+- Trabajo futuro: transporte SSH real (o Cowrie), base de datos, avisos por IP nueva y
+  panel web de sesiones
 
 ---
 

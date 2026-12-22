@@ -210,9 +210,10 @@ la solución. Nunca defender más de lo que la herramienta hace.
 ## 7. «¿Qué pasa si alguien intenta tumbar la trampa?»
 
 **Respuesta corta:**
-> «La trampa tiene seis límites y todos están en el código: diez credenciales, cinco
+> «La trampa tiene siete límites y todos están en el código: diez credenciales, cinco
 > minutos de sesión, líneas de 8 KiB, timeout de escritura, cuerpos HTTP de más de 4 KiB
-> rechazados con 413 y rotura del registro cuando pasa de 8 MiB.»
+> rechazados con 413, rotura del registro cuando pasa de 8 MiB y 32 conexiones
+> simultáneas como máximo por trampa.»
 
 **Respuesta completa:**
 
@@ -221,12 +222,18 @@ la solución. Nunca defender más de lo que la herramienta hace.
   mande un byte cada segundo tampoco puede alargarla); **8 KiB** por línea (una línea más
   larga cierra la sesión y queda anotada); **timeout de escritura**, para que un cliente
   que abre la conexión y no lee no deje el hilo colgado; **413** en vez de truncar en
-  silencio cuando el cuerpo HTTP pasa de 4 KiB; y **rotación** del registro al pasar de
-  8 MiB, conservando una generación.
-- **El límite que sí queda, y que conviene decir en voz alta:** la trampa levanta **un
-  hilo por conexión**, sin pool ni cola de trabajo. En un laboratorio en loopback es
-  irrelevante; expuesto a internet, un atacante que abre muchas conexiones a la vez
-  podría saturar la máquina. Un honeypot real usaría un pool con límite de conexiones.
+  silencio cuando el cuerpo HTTP pasa de 4 KiB; **rotación** del registro al pasar de
+  8 MiB, conservando una generación; y **32 conexiones simultáneas por trampa**
+  (`MAX_CONEXIONES_SIMULTANEAS` en `src/trap.rs`).
+- **Qué pasa cuando se llena el cupo de conexiones:** cada trampa lleva la cuenta de sus
+  conexiones activas y, al llegar al tope, cierra las nuevas en el bucle de aceptación y
+  anota el intento (`limite_conexiones`) **sin crear otro hilo**. Cuando una sesión
+  termina, su cupo se libera para la siguiente. Así un atacante que abre conexiones en
+  masa no multiplica hilos ni agota la máquina; el coste máximo queda acotado a 32
+  sesiones concurrentes por trampa.
+- **El límite que sí queda, y que conviene decir en voz alta:** aunque el cupo acote los
+  hilos, la trampa sigue pensada para un laboratorio en loopback y no para producción:
+  no hace control de tasa por IP ni reutiliza hilos en un pool de sesiones.
 - **La respuesta de fondo:** la trampa está pensada para un laboratorio, no para un
   servicio público. Las guardas y los límites existen para que nadie la convierta por
   accidente en un problema para quien la hospeda.
@@ -277,11 +284,12 @@ la solución. Nunca defender más de lo que la herramienta hace.
 ## Preguntas que también conviene tener preparadas
 
 **«¿Qué pasa si alguien intenta tumbar la trampa?»**
-> «La trampa tiene seis límites: 10 credenciales por sesión, 5 minutos de sesión como tope
-> absoluto, líneas de 8 KiB, timeout de escritura, cuerpos HTTP de más de 4 KiB rechazados
-> con 413 y rotación del registro al pasar de 8 MiB. El que se queda callado, el que manda
-> una línea infinita y el que abre la conexión y no lee, cierran su sesión y quedan
-> anotados en el registro.»
+> «La trampa tiene siete límites: 10 credenciales por sesión, 5 minutos de sesión como
+> tope absoluto, líneas de 8 KiB, timeout de escritura, cuerpos HTTP de más de 4 KiB
+> rechazados con 413, rotación del registro al pasar de 8 MiB y 32 conexiones
+> simultáneas por trampa. Las conexiones que sobran se cierran y quedan anotadas; el que
+> se queda callado, el que manda una línea infinita y el que abre la conexión y no lee,
+> cierran su sesión y quedan anotados en el registro.»
 
 
 **«¿Qué pasa si el phishing usa un dominio real, dentro de `facebook.com`?»**
@@ -299,5 +307,8 @@ la solución. Nunca defender más de lo que la herramienta hace.
 > Guardarlo en una base de datos es trabajo futuro, no una necesidad de la v0.2.0.»
 
 **«¿Cuánto cuesta upkeep?»**
-> «Cero dependencias significa cero actualizaciones de seguridad que seguir. Las reglas se
-> editan en archivos de texto plano dentro de `datos/`, sin recompilar nada.»
+> «Cero dependencias significa cero actualizaciones de seguridad que seguir. Las reglas
+> de la trampa —banner, páginas falsas y límites— son constantes en `src/trap.rs`, las
+> respuestas del shell falso en `src/shell.rs` y las credenciales sintéticas de la demo
+> en `src/attack.rs`; se cambian en el código y se recompila con `cargo build`. No hay
+> carpeta `datos/` ni archivos de configuración externos.»
