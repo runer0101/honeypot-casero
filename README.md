@@ -128,11 +128,33 @@ En crudo:
 
 - `serve` **solo** acepta direcciones de loopback (`127.0.0.1` o `::1`). No hay bandera
   para saltarse la guarda: el programa se niega con un mensaje explícito.
+- **No está diseñada para exponerse a internet.** El bind en loopback es una guarda de
+  laboratorio, no una invitación a publicarla detrás de un proxy inverso o un reenvío de
+  puertos; ese uso queda fuera del diseño y del [modelo de amenazas](docs/MODELO-DE-AMENAZAS.md).
 - `attack` también solo se conecta a loopback: este material se usa contra el laboratorio
   propio, nunca contra terceros.
 - El «atacante» de la demostración es un script del propio proyecto (bucle cerrado).
 - Las credenciales de la demo son sintéticas y la dirección de descarga pertenece al rango
   reservado de pruebas `198.51.100.0/24` (RFC 5737): nunca se resuelve ni se contacta.
+
+### Endurecimiento de la v0.3.0: dos problemas reales corregidos
+
+La revisión de seguridad que llevó a la v0.3.0 encontró dos problemas que hoy están
+corregidos y cubiertos por pruebas:
+
+- **Agotamiento de memoria por una línea sin salto de línea.** Antes la cadena podía crecer
+  sin límite; ahora una línea de más de 8 KiB cierra la sesión y queda anotada
+  (`linea_demasiada_larga`), y en la trampa web un cuerpo de más de 4 KiB se rechaza con
+  `413` en vez de truncarse en silencio (`src/trap.rs`, `tests/integration.rs`).
+- **Conexiones que bloqueaban hilos.** Cada trampa atiende como máximo **32 conexiones
+  simultáneas** con un cupo RAII; al llenarse, la conexión sobrante se cierra en el bucle de
+  aceptación y se anota (`limite_conexiones`) **sin crear otro hilo**. Además la sesión tiene
+  un tope absoluto de 5 minutos y timeouts de lectura/escritura, para que un cliente lento o
+  que no lee no retenga el hilo (`src/trap.rs`, `tests/integration.rs`, `docs/Q-A.md`).
+
+El análisis completo y las decisiones con sus pruebas están en
+[docs/MODELO-DE-AMENAZAS.md](docs/MODELO-DE-AMENAZAS.md) y
+[docs/DECISIONES.md](docs/DECISIONES.md).
 
 ## Estructura
 
@@ -145,19 +167,18 @@ honeypot-casero/
 │   ├── trap.rs       # trampa tipo SSH y trampa web
 │   ├── viewer.rs     # resumen legible del registro
 │   └── attack.rs     # el atacante simulado
-├── tests/integration.rs  # sesión completa contra la trampa real
+├── tests/
+│   ├── integration.rs  # sesión completa contra la trampa real
+│   └── registro.rs     # rotación y lectura del registro
 ├── .github/workflows/
 │   ├── ci.yml        # formato, lints y pruebas en cada push
 │   └── release.yml   # binarios de Linux, macOS y Windows en cada tag
 ├── docs/
-│   ├── PRESENTACION.md   # índice de la exposición de 12 minutos
-│   ├── GUION.md          # el guion minuto a minuto
-│   ├── DEMO.md           # plan de demo en vivo y plan B
-│   ├── Q-A.md            # preguntas del jurado y respuestas
-│   ├── DIAPOSITIVAS.md   # diapositivas 6 a 10
-│   ├── ENSAYO.md         # ensayo sin internet y plan B
-│   ├── CHECKLIST-EXPOSICION.md # los once puntos del día de la exposición
-│   └── captura-demo.png  # captura real de la demostración
+│   ├── MODELO-DE-AMENAZAS.md  # alcance, activos, amenazas y riesgos residuales
+│   ├── DECISIONES.md          # decisiones de código y pruebas que las fijan
+│   ├── DEMO.md                # plan de demo en vivo y plan B
+│   ├── Q-A.md                 # preguntas del jurado y respuestas
+│   └── captura-visor.png      # captura real del visor
 └── scripts/demo.sh   # la demostración del honeypot en un comando
 ```
 
@@ -191,6 +212,6 @@ por escrito:
 3. **Conservación corta** del registro, con un plazo definido y acceso restringido.
 4. **Un responsable** con nombre que pueda responder de lo registrado.
 
-Esta herramienta escucha solo en loopback, así que tal como se entrega **no sirve** para
-una red corporativa: es un laboratorio para ver cómo se comporta un ataque. Convertirla en
-un sensor de producción es otro proyecto, con esas cuatro cosas resueltas.
+Esta herramienta escucha solo en loopback y **no está diseñada para exponerse a internet**
+ni para una red corporativa: es un laboratorio para ver cómo se comporta un ataque.
+Convertirla en un sensor de producción es otro proyecto, con esas cuatro cosas resueltas.

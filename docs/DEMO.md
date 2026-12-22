@@ -3,10 +3,6 @@
 Paso a paso de las tres demostraciones y qué hacer cuando el aula falla. Todo el material
 funciona **sin internet**: la demo web es un extra, no una dependencia.
 
-Complementos: [`GUION.md`](GUION.md) (qué decir y cuándo) ·
-[`CHECKLIST-EXPOSICION.md`](CHECKLIST-EXPOSICION.md) (los once puntos del día) ·
-[`ENSAYO.md`](ENSAYO.md) (ensayo en casa).
-
 ---
 
 ## Antes de salir (cinco minutos)
@@ -23,12 +19,12 @@ unshare -rn bash -c 'ip link set lo up; scripts/demo.sh'
 # 3. Los puertos que usará la trampa están libres
 ss -ltn | grep -E ':(2222|8080) ' || echo "libres"
 
-# 4. Diapositivas en PDF por si el aula no abre Markdown
-ls docs/DIAPOSITIVAS.md docs/GUION.md
+# 4. El plan de demo y el banco de preguntas a mano
+ls docs/DEMO.md docs/Q-A.md
 ```
 
 Y en el pendrive, además: el **video de respaldo** (dos minutos: la demo del analizador y
-el ciclo del honeypot), las diapositivas en PDF y los binarios de la release.
+el ciclo del honeypot) y los binarios de la release.
 
 ---
 
@@ -115,7 +111,7 @@ Lo que hay que señalar, en orden:
 
 | Problema | Qué hacer | Qué decir |
 | --- | --- | --- |
-| **El proyector no enciende o no lee el PDF** | Diapositivas impresas o segunda máquina; si no hay nada, hablar de pie | «Voy a explicarles las dos herramientas con la terminal solamente.» |
+| **El proyector no enciende o no lee el PDF** | Notas impresas o segunda máquina; si no hay nada, hablar de pie | «Voy a explicarles las dos herramientas con la terminal solamente.» |
 | **No hay internet** | Se salta la demo web y se sigue con la terminal | «La demostración en el navegador necesita internet; esta no. Por eso la hice así.» |
 | **El WiFi del auditorio bloquea GitHub Pages** | Igual: demo web fuera, terminal dentro | «Por suerte la parte importante corre en mi máquina.» |
 | **El equipo del aula no tiene Rust** | Binarios de la release v0.4.0 desde el pendrive | «Este binario es el mismo que está publicado con su suma SHA-256.» |
@@ -148,8 +144,8 @@ chmod +x honeypot-linux-x86_64
 > Si **tampoco** hay internet en ese momento, esos dos archivos se copiaron antes al
 > pendrive: por eso el plan B no depende de la red en ningún momento.
 
-### Los tres recursos que salvan una exposición
+### Los tres recursos que salvan una demo
 
 1. **El video de respaldo** (dos minutos, en el pendrive y en la nube).
 2. **Los binarios sueltos** en el pendrive, sin depender de Rust ni de la red.
-3. **Las diapositivas en PDF**, no solo en Markdown.
+3. **El plan de demo y el banco de preguntas**, a mano en el pendrive.
